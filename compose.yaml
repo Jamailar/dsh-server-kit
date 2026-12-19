@@ -5,16 +5,42 @@ services:
       dockerfile: Dockerfile
     image: dsh-server-kit:local
     restart: unless-stopped
-    ports:
-      - "8080:8080"
+    expose:
+      - "8080"
     environment:
-      # Optional. New deployments default to base and configure the domain and
-      # administrator through the first-open setup page.
       DSH_UI_PRESET: ${DSH_UI_PRESET:-base}
-      # Optional. Use code to require a setup code from the first container log.
       DSH_SETUP_PROTECTION: ${DSH_SETUP_PROTECTION:-open}
     volumes:
       - dsh-data:/data
+    networks:
+      - coolify
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=coolify"
+
+      # Definicja routera HTTPS dla Twojej domeny
+      - "traefik.http.routers.dsh.rule=Host(`czescikruszwicadsh.pl`) || Host(`www.czescikruszwicadsh.pl`)"
+      - "traefik.http.routers.dsh.entrypoints=https"
+      - "traefik.http.routers.dsh.tls=true"
+      - "traefik.http.routers.dsh.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.dsh.service=dsh"
+      - "traefik.http.routers.dsh.middlewares=dsh-headers@docker"
+
+      # Definicja routera HTTP (przekierowanie na HTTPS)
+      - "traefik.http.routers.dsh-http.rule=Host(`czescikruszwicadsh.pl`) || Host(`www.czescikruszwicadsh.pl`)"
+      - "traefik.http.routers.dsh-http.entrypoints=http"
+      - "traefik.http.routers.dsh-http.middlewares=https-redirect"
+
+      # Definicja usługi (port wewnętrzny kontenera)
+      - "traefik.http.services.dsh.loadbalancer.server.port=8080"
+
+      # Middleware do przepisywania nagłówków (kluczowe dla uniknięcia 403)
+      - "traefik.http.middlewares.dsh-headers.headers.customrequestheaders.Host=127.0.0.1:3080"
+      - "traefik.http.middlewares.dsh-headers.headers.customrequestheaders.Origin="
 
 volumes:
   dsh-data:
+
+networks:
+  coolify:
+    external: true
