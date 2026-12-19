@@ -6,13 +6,24 @@ services:
     image: dsh-server-kit:local
     restart: unless-stopped
     environment:
-      # Optional. New deployments default to base and configure the domain and
-      # administrator through the first-open setup page.
       DSH_UI_PRESET: ${DSH_UI_PRESET:-base}
-      # Optional. Use code to require a setup code from the first container log.
       DSH_SETUP_PROTECTION: ${DSH_SETUP_PROTECTION:-open}
     volumes:
       - dsh-data:/data
+    networks:
+      - coolify
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=coolify"
+      - "traefik.http.routers.dsh.rule=Host(`czescikruszwicadsh.pl`) || Host(`www.czescikruszwicadsh.pl`)"
+      - "traefik.http.routers.dsh.entrypoints=https"
+      - "traefik.http.routers.dsh.tls=true"
+      - "traefik.http.routers.dsh.tls.certresolver=letsencrypt"
+      - "traefik.http.services.dsh.loadbalancer.server.port=8080"
 
 volumes:
   dsh-data:
+
+networks:
+  coolify:
+    external: true
